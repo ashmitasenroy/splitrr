@@ -20,18 +20,9 @@ import {
   Banknote,
   ReceiptText,
   CheckCircle2,
-  Info,
 } from "lucide-react";
 
 import { toast } from "sonner";
-
-/* ─────────────────────────────────────────────── */
-
-const UPI_APPS = [
-  { name: "Google Pay", scheme: "tez" },
-  { name: "PhonePe", scheme: "phonepe" },
-  { name: "Paytm", scheme: "paytmmp" },
-];
 
 /* ─────────────────────────────────────────────── */
 
@@ -44,12 +35,6 @@ export default function GroupSettlementPage() {
   const [manualUpiId, setManualUpiId] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showOfflineSuccess, setShowOfflineSuccess] = useState(false);
-  const [isDesktop, setIsDesktop] = useState(false);
-
-  /* Device detection (client-only, safe) */
-  useEffect(() => {
-    setIsDesktop(!/Android|iPhone|iPad/i.test(navigator.userAgent));
-  }, []);
 
   /* Data */
   const groupData = useConvexQuery(api.groups.getGroupExpenses, {
@@ -79,25 +64,19 @@ export default function GroupSettlementPage() {
     );
   }, [groupData, currentUser]);
 
-  /* ───────── UPI handler (mobile only) ───────── */
-  const openUPIApp = (scheme: string) => {
-    if (isDesktop) {
-      toast.info("UPI apps open only on mobile");
+  /* ───────── SIMPLE UPI HANDLER ───────── */
+  const handleUPIPayment = () => {
+    if (!amount || !receiverId) {
+      toast.error("Select user and amount first");
       return;
     }
 
-    const vpa = selectedReceiver?.upiId || manualUpiId;
-    if (!vpa) return toast.error("UPI ID required");
-
-    const base = `upi://pay?pa=${vpa}&pn=${encodeURIComponent(
-      selectedReceiver?.name
-    )}&am=${amount}&cu=INR&tn=Splitr Settlement`;
-
-    const url = `${scheme}://pay?${base.split("?")[1]}`;
-    window.location.href = url;
+    toast.info(
+      "Please complete the UPI payment using any app, then record it below."
+    );
   };
 
-  /* ───────── Record offline (works everywhere) ───────── */
+  /* ───────── Record offline ───────── */
   const handleRecordOffline = async () => {
     setIsSubmitting(true);
     try {
@@ -110,8 +89,8 @@ export default function GroupSettlementPage() {
         note: `Settled with ${selectedReceiver?.name}`,
       });
       setShowOfflineSuccess(true);
-    } catch (err: any) {
-      toast.error(err.message || "Failed to record settlement");
+    } catch (err) {
+      toast.error("Failed to record settlement");
     } finally {
       setIsSubmitting(false);
     }
@@ -198,41 +177,27 @@ export default function GroupSettlementPage() {
             </div>
           )}
 
-          {/* Manual UPI ID if missing */}
-          {!selectedReceiver?.upiId && receiverId && (
-            <div>
-              <Label>Recipient UPI ID</Label>
-              <Input
-                placeholder="name@bank"
-                value={manualUpiId}
-                onChange={(e) => setManualUpiId(e.target.value)}
-              />
-            </div>
-          )}
-
-          {/* UPI buttons */}
-          <div className="grid grid-cols-3 gap-3">
-            {UPI_APPS.map((app) => (
-              <Button
-                key={app.name}
-                variant="outline"
-                className="h-16 font-bold"
-                onClick={() => openUPIApp(app.scheme)}
-                disabled={isDesktop || !amount || !receiverId}
-              >
-                <Smartphone className="mr-1 h-4 w-4" />
-                {app.name}
-              </Button>
-            ))}
+          {/* Optional UPI ID */}
+          <div>
+            <Label>Recipient UPI ID (optional)</Label>
+            <Input
+              placeholder="name@bank"
+              value={manualUpiId}
+              onChange={(e) => setManualUpiId(e.target.value)}
+            />
           </div>
 
-          {isDesktop && (
-            <p className="text-xs text-center text-muted-foreground">
-              UPI apps open only on mobile. Use your phone or record payment after manual transfer.
-            </p>
-          )}
+          {/* SIMPLE UPI BUTTON */}
+          <Button
+            className="h-14 font-bold"
+            onClick={handleUPIPayment}
+            disabled={!amount || !receiverId}
+          >
+            <Smartphone className="mr-2" />
+            Pay via UPI
+          </Button>
 
-          {/* Record offline (ALWAYS enabled) */}
+          {/* RECORD OFFLINE */}
           <Button
             variant="outline"
             className="h-14 font-bold"
@@ -245,10 +210,10 @@ export default function GroupSettlementPage() {
         </CardContent>
       </Card>
 
-      {/* Offline success modal */}
+      {/* Success modal */}
       {showOfflineSuccess && (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-          <div className="bg-white rounded-2xl p-6 text-center max-w-sm w-full animate-in zoom-in">
+          <div className="bg-white rounded-2xl p-6 text-center max-w-sm w-full">
             <CheckCircle2 className="h-14 w-14 text-green-600 mx-auto mb-2" />
             <h2 className="text-xl font-black">Settlement Recorded</h2>
             <p className="text-sm text-muted-foreground mb-4">
